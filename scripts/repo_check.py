@@ -11,6 +11,8 @@ Per-repo settings: scripts/check.toml (every key optional, defaults in DEFAULTS 
 Usage: python scripts/repo_check.py [--root DIR] [--json] [--no-roll]     exit 1 on any problem
 PROGRESS.md over its limit is not a problem: the run rolls the oldest entries into `## Earlier (summary)` (one line
 each, the full text stays in git) and says so; commit PROGRESS.md with the next commit. --no-roll only reports.
+--roll-only rolls and checks nothing (exit 0): .githooks/pre-commit runs it when PROGRESS.md is in the commit and
+stages the result, so the limit is fixed in the commit itself and never stops a push (S-078, 2026-12-03).
 Stdlib only, Python >= 3.11 (tomllib).
 """
 import json
@@ -250,6 +252,9 @@ def main(argv=None):
                 n, notes = 0, [f"{pr['file']}: not rolled ({err})"]
             if n:
                 notes.append(f"{pr['file']}: rolled the {n} oldest entries into '{EARLIER}'; commit {pr['file']}")
+    if "--roll-only" in args:  # .githooks/pre-commit: roll before the commit, so the limit never stops a push
+        print("\n".join(notes) or "nothing to roll")
+        return 0
     fail = check(root)
     if as_json:
         print(json.dumps({"ok": not fail, "problems": fail}, ensure_ascii=False, indent=1))

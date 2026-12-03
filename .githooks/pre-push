@@ -9,7 +9,16 @@ cd "$(git rev-parse --show-toplevel)" || exit 1
 unset $(git rev-parse --local-env-vars)
 refs=$(cat)   # pushed refs on stdin: <local ref> <local sha> <remote ref> <remote sha>
 fail=0
-bash scripts/check.sh || fail=1
+# T-027: no second run of the same check: skip it when the tip of every pushed ref is a tree that already passed
+# scripts/check.sh in this clone (scripts/check_ok.sh records each pass)
+trees=$(while read -r _ sha _ _; do
+  [ -n "$sha" ] && [ -n "${sha//0/}" ] && git rev-parse "$sha^{tree}" 2>/dev/null
+done <<<"$refs" | sort -u | tr '\n' ' ')
+if [ -n "${trees// /}" ] && [ -f scripts/check_ok.sh ] && bash scripts/check_ok.sh passed $trees; then
+  echo "pre-push: check already passed for ${trees% }"
+else
+  bash scripts/check.sh || fail=1
+fi
 # >>> local: this repo's extra pre-push checks (set fail=1 on a problem; $refs holds the pushed refs)
 # <<< local
 if [ $fail -ne 0 ]; then

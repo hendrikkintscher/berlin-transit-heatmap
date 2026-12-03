@@ -9,6 +9,10 @@ Each entry names the task (S0NN), the PR and the timings before/after.
 
 - CLAUDE.md: drop folder is now `G:\My Drive\00 Claude` (Google Drive) instead of `Downloads\_Claude` (claude-brain S-072).
 
+## [1.1.25] — 2026-12-03
+
+- Template 1.16.0 synced (project-templates `sync_template.py`).
+
 ## [1.1.24] — 2026-12-03
 
 - Template 1.14.2 synced (project-templates `sync_template.py`).

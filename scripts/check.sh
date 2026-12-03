@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+[ -n "${CHECK_OK_INNER:-}" ] || [ ! -f "$(dirname "$0")/check_ok.sh" ] || exec bash "$(dirname "$0")/check_ok.sh" run "$0" "$@"   # T-027: records a pass for pre-push
 # The project's pass/fail check. Used by Claude, the Stop hook and CI.
 # 1. Bookkeeping (scripts/check.py): feature_list.json, PROGRESS.md, VERSION vs CHANGELOG, local links.
 # 2. The same as `pnpm check`: lint, format check, typecheck, then all tests.
