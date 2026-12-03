@@ -6,6 +6,7 @@ and sets the version in VERSION and both package.json files (the merge is tagged
 Each entry names the task (S0NN), the PR and the timings before/after.
 
 ## [Unreleased]
+- CLAUDE.md: drop folder is now `G:\My Drive\00 Claude` (Google Drive) instead of `Downloads\_Claude` (claude-brain S-072).
 
 ## [1.1.23] — 2026-11-28
 
