@@ -8,7 +8,9 @@ scripts/repo_check.py, so pre-push hooks and cloud sessions need no install. Nev
 bump project-templates/VERSION and run `py sync_template.py --apply`.
 Per-repo settings: scripts/check.toml (every key optional, defaults in DEFAULTS below).
 
-Usage: python scripts/repo_check.py [--root DIR] [--json]     exit 1 on any problem
+Usage: python scripts/repo_check.py [--root DIR] [--json] [--no-roll]     exit 1 on any problem
+PROGRESS.md over its limit is not a problem: the run rolls the oldest entries into `## Earlier (summary)` (one line
+each, the full text stays in git) and says so; commit PROGRESS.md with the next commit. --no-roll only reports.
 Stdlib only, Python >= 3.11 (tomllib).
 """
 import json
@@ -104,6 +106,36 @@ def progress_entries(text):
     return len(re.findall(r"^## \d{4}-\d{2}-\d{2}", text, re.M))
 
 
+EARLIER = "## Earlier (summary)"
+
+
+def roll_progress(path, max_entries):
+    """Move the dated entries past `max_entries` (the oldest, at the bottom) into EARLIER as one line each.
+    Returns how many were rolled; writes the file only then."""
+    path = pathlib.Path(path)
+    text = read(path)
+    heads = list(re.finditer(r"^## (\d{4}-\d{2}-\d{2})(.*)$", text, re.M))
+    if len(heads) <= max_entries:
+        return 0
+    bullets, cuts = [], []
+    for m in heads[max_entries:]:
+        nxt = re.compile(r"^## ", re.M).search(text, m.end())
+        end = nxt.start() if nxt else len(text)
+        cuts.append((m.start(), end))
+        title = m.group(2).strip().lstrip("·-—: ").strip()
+        bullets.append(f"- {m.group(1)}: {title or 'session'} (details in git history of PROGRESS.md)")
+    for start, end in reversed(cuts):
+        text = text[:start] + text[end:]
+    block = "\n".join(bullets) + "\n"
+    m = re.search(r"^## Earlier\b.*\n", text, re.M)
+    if m:
+        text = text[:m.end()] + block + text[m.end():]
+    else:
+        text = text.rstrip("\n") + f"\n\n{EARLIER}\n" + block
+    path.write_text(re.sub(r"\n{3,}", "\n\n", text), encoding="utf-8", newline="\n")
+    return len(bullets)
+
+
 def changelog_has(version, text):
     """The shared rule: a heading '## X.Y.Z ·', '## [X.Y.Z] —', '## vX.Y.Z - ' ... for this version."""
     return bool(re.search(rf"^## \[?v?{re.escape(version)}\]?[\s·—-]", text, re.M))
@@ -171,7 +203,7 @@ def check(root, cfg=None):
     if pf.exists():
         n = progress_entries(read(pf))
         if n > pr["max_entries"]:
-            fail.append(f"{pr['file']}: {n} entries (> {pr['max_entries']}), roll older ones into the summary")
+            fail.append(f"{pr['file']}: {n} entries (> {pr['max_entries']}): run python scripts/repo_check.py, it rolls them")
     elif pr["required"]:
         fail.append(f"{pr['file']}: missing")
 
@@ -204,11 +236,25 @@ def main(argv=None):
     root = pathlib.Path(__file__).resolve().parent.parent
     if "--root" in args:
         root = pathlib.Path(args[args.index("--root") + 1])
+    notes = []
+    if "--no-roll" not in args:
+        try:
+            pr = load_config(root)["progress"]
+        except ValueError:
+            pr = None  # check() below reports the bad config
+        pf = root / pr["file"] if pr else None
+        if pf and pf.exists():
+            try:
+                n = roll_progress(pf, pr["max_entries"])
+            except OSError as err:
+                n, notes = 0, [f"{pr['file']}: not rolled ({err})"]
+            if n:
+                notes.append(f"{pr['file']}: rolled the {n} oldest entries into '{EARLIER}'; commit {pr['file']}")
     fail = check(root)
     if as_json:
         print(json.dumps({"ok": not fail, "problems": fail}, ensure_ascii=False, indent=1))
     else:
-        print("\n".join(fail) if fail else "bookkeeping check passed")
+        print("\n".join(notes + (fail or ["bookkeeping check passed"])))
     return 1 if fail else 0
 
 
