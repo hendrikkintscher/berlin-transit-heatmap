@@ -43,15 +43,9 @@ The coordinator is the main session (not a subagent). The procedure for every ca
 
 Nothing may slow taps or the first map. Report timings before/after at phone size 360×740,
 also with the page CPU slowed 4× (CDP `Emulation.setCPUThrottlingRate`; Chrome cannot slow
-the worker). A useful setup: build `packages/web/dist` for main and for the branch, serve each
-locally with `/data/berlin/*` fetched from the live site (cached), block other hosts and give
-MapLibre a blank style, launch Chromium with `--ignore-gpu-blocklist --enable-gpu-compositing
---use-angle=swiftshader --enable-unsafe-swiftshader` (plain headless copies the map back each
-frame, ~75 ms that delays every worker answer; decision 0008), and time a fresh visit: first
-map (worker 'result' message), tap to trip on the card, ⇅, moving the rings. Medians of 6–8
-visits; 4× first-map times are bimodal. `scripts/speed/browser.mjs` does all of this for the first
-map, tap to trip, the footpath map, a second tap and panning (`--base` times main's dist in the same
-run, alternating visits with the branch); add flows to it as tasks need them.
+the worker). Time fresh visits: first map, tap to trip on the card, ⇅, moving the rings. Medians of
+6–8 visits; 4× first-map times are bimodal. `scripts/speed/browser.mjs` does this (setup in its
+header; `--base` times main's dist in the same run); add flows to it as tasks need them.
 The CI speed job checks bundle sizes (`scripts/speed/budget.json`) and Node map timings;
 raising a budget is a deliberate edit with the reason in the PR.
 
@@ -83,16 +77,8 @@ node scripts/speed/browser.mjs --data packages/routing/.data [--base <main dist>
 pnpm --dir packages/routing fetch-data       # real timetable + walk.bin into packages/routing/.data
 ```
 
-Benchmarks on the real data live in `packages/routing/bench/` (`suite.ts`: the route quality
-suite with its targets, `--gtfs` replays rides against the raw feed, `--vbb` asks VBB, `--ci` is the
-speed job's sample; `speed.ts`: the speed job's probe; `providers.ts`: the trip on tap against VBB's
-planner and Transitous for random trips, answers cached; `goal.ts`: map to a Ziel leaving at a time;
-`swap.ts`: same trip from both ends; `chains.ts`: the walk on the junction graph against a main
-checkout, every cell, on foot and by bike, S044). Benches of finished tasks are in git history.
-The release downloads are public: if `fetch-data` gets a 401, run it
-without `GITHUB_TOKEN`/`GH_TOKEN`. The GTFS feed is the release `gtfs-latest`: `pnpm gtfs:fetch` unpacks it into `data/gtfs`
-(for `suite.ts --gtfs data/gtfs`), and `pnpm build-timetable --gtfs data/gtfs --out <dir>` builds all
-hourly files in about 30 s.
+Benchmarks on the real data live in `packages/routing/bench/` (details, GTFS feed and data notes in
+`.claude/rules/bench.md`, loaded when you touch the benches or `scripts/speed/`).
 
 The cloud session hook (`.claude/hooks/session-install.sh`) installs the packages and fetches
 the bench data; `.claude/hooks/session-start.sh` prints the open tasks and the last session.
@@ -108,20 +94,10 @@ desktop are not comparable with the cloud container's, so time main and the bran
   check `git log origin/main..HEAD` and `git status` before starting, and build on (or ask
   about) commits you did not make instead of overwriting them.
 - When a task's PR is merged, reset the branch to `origin/main` before the next task.
-- The working walk rule since 0.13.9: on foot, walks up to 30 minutes count at both ends
-  (`FASTEST_WALK` in `packages/routing/src/raptor.ts`, used by the app and the benches); the
-  routing defaults (900/1800 s) are not the app's.
-- 0.15.13 fixed an empty app after a deploy on a slow network (`packages/web/public/sw.js`,
-  `shellReady()`). It is not confirmed that this was the "Navigation lädt nicht" Hendrik saw; if he
-  reports it again, the cause is elsewhere.
 - PRs here are usually opened with the GitHub tools, not `gh pr create`, so the pr-guard hook does
   not see them: check the bookkeeping (VERSION, both package.json, CHANGELOG.md, feature_list.json) yourself.
 - Prettier checks every Markdown and JSON file (`pnpm format:check` in CI); run `npx prettier --write`
   on the docs you change.
-- Route quality measurements (decisions 0016, 0017) need data that is not in git, so a new machine
-  makes it again: the raw GTFS feed (recipe under Commands),
-  `work/suite-*` outputs (`bench/suite.ts`), and the planners' answers in `packages/routing/.data/providers/`
-  (asking VBB again takes about 15 min per 1,000 trips; Transitous and VBB need network access).
 - Pushes from the cloud container sometimes fail with "fatal error in commit_refs": retry, and check with
   `git fetch` that the branch really moved before saying it is pushed.
 
