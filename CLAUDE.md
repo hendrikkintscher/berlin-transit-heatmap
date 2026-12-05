@@ -15,6 +15,7 @@ by agreement between the trip on tap and the map's minutes. A change that slows 
 within N minutes, dark map and icon shortcuts. Planned for much later: `docs/specs/later.md`.
 
 ## How we work
+
 The coordinator is the main session (not a subagent).
 
 - **Pause (Hendrik, 2026-11-03):** start no task until Hendrik names it. Bug fixes he reports are fine.
@@ -40,13 +41,14 @@ The CI speed job checks bundle sizes (`scripts/speed/budget.json`) and Node map 
 raising a budget is a deliberate edit with the reason in the PR.
 
 ## Where things live
-| What | Where |
-|---|---|
-| Details of a task too big for one line; later wishes               | `docs/specs/` (`later.md`)                                                                  |
-| History: app version / changelog                                   | git + `CHANGELOG.md`, `VERSION` (+ both `package.json`)                                     |
-| Decisions                                                          | vault note `Projects/Own apps and tools/Transport in Berlin visualised.md` (`## Decisions`) |
-| Speed budget                                                       | `scripts/speed/budget.json`                                                                 |
-| Specs of finished tasks; step files before 1.0.7                   | git: `git show bc8d717:docs/specs/<file>`, `git show 012f587:docs/steps/archive/<file>`     |
+
+| What                                                 | Where                                                                                       |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Details of a task too big for one line; later wishes | `docs/specs/` (`later.md`)                                                                  |
+| History: app version / changelog                     | git + `CHANGELOG.md`, `VERSION` (+ both `package.json`)                                     |
+| Decisions                                            | vault note `Projects/Own apps and tools/Transport in Berlin visualised.md` (`## Decisions`) |
+| Speed budget                                         | `scripts/speed/budget.json`                                                                 |
+| Specs of finished tasks; step files before 1.0.7     | git: `git show bc8d717:docs/specs/<file>`, `git show 012f587:docs/steps/archive/<file>`     |
 
 ## Commands
 
@@ -101,9 +103,11 @@ desktop are not comparable with the cloud container's, so time main and the bran
 - Cloud pushes can fail with "fatal error in commit_refs": GIT-03 in brain `knowledge/git.md` (retry, confirm with `git fetch`).
 
 ## Definition of done
+
 - Timings before/after reported in the PR (build tasks).
 
 ## Task rules
+
 What `/task` does differently here (it wins over the skill):
 
 - Ids `S047` style (continuing the old step numbers). Research writes its results into the task's spec and ends in a short docs PR.
