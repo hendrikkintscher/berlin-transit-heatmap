@@ -1,6 +1,6 @@
 # Berlin transit heatmap
 
-**Kind: coding project.** We look for technical solutions: code, tests, automation, tooling. If a problem would be better solved without code (a process, a decision, a message, an existing service), say so in one line before building anything.
+**Kind: coding project.** Rules and task procedure: the `/task` skill (coding plugin). This file holds only project facts.
 
 How long it takes to get anywhere in Berlin by public transport, as a travel-time map for phones;
 live at https://hendrikkintscher.github.io/berlin-transit-heatmap/. Background in [README.md](README.md).
@@ -15,29 +15,13 @@ by agreement between the trip on tap and the map's minutes. A change that slows 
 within N minutes, dark map and icon shortcuts. Planned for much later: `docs/specs/later.md`.
 
 ## How we work
+The coordinator is the main session (not a subagent).
 
-The coordinator is the main session (not a subagent). The procedure for every case is in the
-`/task` skill — use it whenever you add, start or finish a task.
-
-- **One thread per task.** Work only on the task named for this thread. Before starting another
-  one, ask and wait for an explicit yes.
 - **Pause (Hendrik, 2026-11-03):** start no task until Hendrik names it. Bug fixes he reports are fine.
-- **Research tasks:** measure first (or compare concrete facts where measuring is impossible),
-  send a short table + one-line recommendation, then stop. Build nothing until Hendrik says yes.
 - **Build tasks (after a yes):** one PR per task, with tests, timings (see "Speed comes first"), a
   CHANGELOG entry and a version bump (`bash scripts/bump.sh`: patch, `minor` for a new milestone; it
   sets VERSION and both package.json files). Get CI green (`check`, `smoke`, `speed`), squash-merge
   (merging deploys to Pages and tags `vX.Y.Z`), then check the live site.
-- **Size:** S < half a day · M ~1 day / ~400 lines · L too big, split first. If the diff is clearly
-  bigger than the size, stop and ask: split, or accept.
-- **Batch approval** ("yes S047–S049") only for build tasks sized S. Research and M tasks always need
-  their own yes. No questions in between, stop at the first problem.
-- **New ideas** mentioned along the way become their own task (`/task add`), never part of the
-  current one. Say in one line that you added it.
-- **"continue"** means the next task you just proposed — never reopening finished work.
-  If no specific task was proposed, or it's unclear, ask.
-- **When a task or batch is finished:** short summary (what changed, PR link, version), then ask
-  "Next: S0NN — <title>?". Don't start until Hendrik says yes.
 
 ## Speed comes first
 
@@ -56,21 +40,13 @@ The CI speed job checks bundle sizes (`scripts/speed/budget.json`) and Node map 
 raising a budget is a deliberate edit with the reason in the PR.
 
 ## Where things live
-
-One home per kind of info, no duplicates.
-
-| What                                                               | Where                                                                                       |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
-| Tasks (id, title, kind, owner, priority, size, deps, test, passes) | `feature_list.json`                                                                         |
+| What | Where |
+|---|---|
 | Details of a task too big for one line; later wishes               | `docs/specs/` (`later.md`)                                                                  |
-| Session log, newest first, last ~10 entries + 3-line summary       | `PROGRESS.md`                                                                               |
 | History: app version / changelog                                   | git + `CHANGELOG.md`, `VERSION` (+ both `package.json`)                                     |
 | Decisions                                                          | vault note `Projects/Own apps and tools/Transport in Berlin visualised.md` (`## Decisions`) |
 | Speed budget                                                       | `scripts/speed/budget.json`                                                                 |
 | Specs of finished tasks; step files before 1.0.7                   | git: `git show bc8d717:docs/specs/<file>`, `git show 012f587:docs/steps/archive/<file>`     |
-
-Implementation details go in commit messages and code comments, not planning files.
-Don't create other planning or notes files; if something doesn't fit, ask.
 
 ## Commands
 
@@ -125,19 +101,9 @@ desktop are not comparable with the cloud container's, so time main and the bran
 - Cloud pushes can fail with "fatal error in commit_refs": GIT-03 in brain `knowledge/git.md` (retry, confirm with `git fetch`).
 
 ## Definition of done
-
-- The task's `test` was actually run and passed — only then `passes: true`.
-- `bash scripts/check.sh` passes (bookkeeping, lint, format, typecheck, tests) — show its output.
 - Timings before/after reported in the PR (build tasks).
-- No stray debug output; TODOs only with a task id: `TODO(S043): ...`.
-
-## Files you create
-
-Write new files inside this folder. Files for other people (to send) and files Hendrik has to handle himself (check, sign, upload, install, decide) go to `G:\My Drive\00 Claude`,
-so they do not get lost in a project folder. Name them `YYYY-MM-DD_Title.ext`. Nothing goes directly into `C:\Claude`.
 
 ## Task rules
-
 What `/task` does differently here (it wins over the skill):
 
 - Ids `S047` style (continuing the old step numbers). Research writes its results into the task's spec and ends in a short docs PR.
