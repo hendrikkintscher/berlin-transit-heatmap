@@ -122,8 +122,7 @@ desktop are not comparable with the cloud container's, so time main and the bran
   makes it again: the raw GTFS feed (recipe under Commands),
   `work/suite-*` outputs (`bench/suite.ts`), and the planners' answers in `packages/routing/.data/providers/`
   (asking VBB again takes about 15 min per 1,000 trips; Transitous and VBB need network access).
-- Pushes from the cloud container sometimes fail with "fatal error in commit_refs": retry, and check with
-  `git fetch` that the branch really moved before saying it is pushed.
+- Cloud pushes can fail with "fatal error in commit_refs": GIT-03 in brain `knowledge/git.md` (retry, confirm with `git fetch`).
 
 ## Definition of done
 
