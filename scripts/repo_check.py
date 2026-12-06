@@ -184,6 +184,50 @@ def read(p):
     return p.read_text(encoding="utf-8", errors="replace")
 
 
+def task_texts(text):
+    """{id: raw text} of every JSON object with an "id" in text (strings and escapes respected)."""
+    out, starts, in_str, esc = {}, [], False, False
+    for i, ch in enumerate(text):
+        if in_str:
+            if esc:
+                esc = False
+            elif ch == "\\":
+                esc = True
+            elif ch == '"':
+                in_str = False
+        elif ch == '"':
+            in_str = True
+        elif ch == "{":
+            starts.append(i)
+        elif ch == "}" and starts:
+            s = starts.pop()
+            try:
+                obj = json.loads(text[s:i + 1])
+            except ValueError:
+                continue
+            if isinstance(obj, dict) and isinstance(obj.get("id"), str):
+                out[obj["id"]] = text[s:i + 1]
+    return out
+
+
+def reformatted(old_text, new_text):
+    """Ids of tasks whose content is unchanged but whose text was rewritten: a json.dump of the whole file
+    (brain S-081, computer-setup ffb74bd). Use ckit/task_edit.py, which writes one task in the file's own style."""
+    old, new = task_texts(old_text), task_texts(new_text)
+    return sorted(k for k in old.keys() & new.keys()
+                  if old[k] != new[k] and json.loads(old[k]) == json.loads(new[k]))
+
+
+def pushed_text(root, name):
+    """The file as the upstream branch has it (what a push compares against), else None."""
+    try:
+        r = subprocess.run(["git", "-C", str(root), "show", f"@{{upstream}}:{name}"],
+                           capture_output=True, timeout=15)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return r.stdout.decode("utf-8", "replace") if r.returncode == 0 else None
+
+
 def check(root, cfg=None):
     """All checks for the repo at root. Returns a list of problems (empty = passed)."""
     root = pathlib.Path(root)
@@ -198,6 +242,11 @@ def check(root, cfg=None):
     if tf.exists():
         feats, err = load_features(tf)
         fail += [f"{t['file']}: {err}"] if err else [f"{t['file']}: {m}" for m in validate_features(feats, t["keys"])]
+        base = pushed_text(root, t["file"])
+        redone = reformatted(base, read(tf)) if base else []
+        if redone:
+            fail.append(f"{t['file']}: {len(redone)} tasks rewritten with no change ({', '.join(redone[:5])}): a whole-file"
+                        " json.dump? undo it and edit with project-templates kit/ckit/task_edit.py")
     elif t["required"]:
         fail.append(f"{t['file']}: missing")
 
