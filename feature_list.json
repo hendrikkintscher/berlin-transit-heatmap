@@ -296,6 +296,18 @@
       "deps": [],
       "test": "two synthetic extracts holding one node at different versions fail the old merge-and-extract steps with 'Node ID twice' and pass the new ones; on the same real extracts the new steps give an identical atm.json and walkways.opl.gz to the old ones; after the merge, Refresh add-ons passes on main (workflow_dispatch)",
       "passes": true
+    },
+    {
+      "id": "S070",
+      "title": "Claude sessions can ask a trip A to B (time, lines, changes) from this app's data",
+      "kind": "build",
+      "owner": "claude",
+      "priority": "low",
+      "size": "S",
+      "deps": [],
+      "test": "From another repo's session, one documented command or link answers 'Karlshorst to Bellevue, arrive 12:30 today' with leave time, lines and changes, matching the live app for the same trip",
+      "passes": false,
+      "notes": "Hendrik 2026-12-08 (/issue from project-vault, Böll bid): \"strecken innerhalb Berlins sollte mit meiner berlin-transit über prüft werden\". Context: the project-vault session estimated S-Bahn times from memory for Hendrik's trip (Karlshorst - Bellevue - Caseking Gaußstr. 1, Charlottenburg, arrive 13:00): S3 Karlshorst-Bellevue ~28-30 min, Bellevue-Westkreuz-Jungfernheide + walk ~30 min, and said to check the BVG app. There is no CLI; the web app's links carry start, destination, time and direction (packages/web url.ts), so a session could open such a link in the built-in browser, or a Node command over packages/routing could answer it. Which way is this repo's call."
     }
   ]
 }
