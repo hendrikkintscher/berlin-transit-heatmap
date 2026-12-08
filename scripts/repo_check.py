@@ -228,6 +228,52 @@ def pushed_text(root, name):
     return r.stdout.decode("utf-8", "replace") if r.returncode == 0 else None
 
 
+def task_list(text):
+    """The task dicts of a feature_list.json text: a top-level list, or a dict's first list value. None if unreadable."""
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return None
+    if isinstance(data, dict):
+        data = next((v for v in data.values() if isinstance(v, list)), None)
+    if not isinstance(data, list):
+        return None
+    return [f for f in data if isinstance(f, dict)]
+
+
+def pushed_messages(root):
+    """Commit messages of the range a push sends (@{upstream}..HEAD); "" with no upstream."""
+    try:
+        r = subprocess.run(["git", "-C", str(root), "log", "@{upstream}..HEAD", "--format=%B"],
+                           capture_output=True, timeout=15)
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return r.stdout.decode("utf-8", "replace") if r.returncode == 0 else ""
+
+
+def frozen(old_text, new_text, messages=""):
+    """Problems with the task record: an id gone from the base file without a commit message line
+    'Task dropped: <id> "<reason>"', or a `test` changed without 'Test changed: <id> "<his words>"', in the range.
+    Unreadable base or new text passes (nothing to compare)."""
+    old, new = task_list(old_text), task_list(new_text)
+    if old is None or new is None:
+        return []
+    new_by_id = {f["id"]: f for f in new if "id" in f}
+    fail = []
+    for f in old:
+        tid = f.get("id")
+        if tid is None:
+            continue
+        if tid not in new_by_id:
+            if not re.search(rf'^Task dropped: {re.escape(str(tid))} +".+"', messages, re.M):
+                fail.append(f"task {tid} deleted: restore it, or name the drop in a commit message of the push:"
+                            f" 'Task dropped: {tid} \"<reason or his words>\"'")
+        elif f.get("test") != new_by_id[tid].get("test") and not re.search(
+                rf'^Test changed: {re.escape(str(tid))} +".+"', messages, re.M):
+            fail.append(f"task {tid}: test changed with no 'Test changed: {tid} \"<his words>\"' line in a commit message of the push")
+    return fail
+
+
 def check(root, cfg=None):
     """All checks for the repo at root. Returns a list of problems (empty = passed)."""
     root = pathlib.Path(root)
@@ -244,6 +290,8 @@ def check(root, cfg=None):
         fail += [f"{t['file']}: {err}"] if err else [f"{t['file']}: {m}" for m in validate_features(feats, t["keys"])]
         base = pushed_text(root, t["file"])
         redone = reformatted(base, read(tf)) if base else []
+        if base:
+            fail += [f"{t['file']}: {m}" for m in frozen(base, read(tf), pushed_messages(root))]
         if redone:
             fail.append(f"{t['file']}: {len(redone)} tasks rewritten with no change ({', '.join(redone[:5])}): a whole-file"
                         " json.dump? undo it and edit with project-templates kit/ckit/task_edit.py")
