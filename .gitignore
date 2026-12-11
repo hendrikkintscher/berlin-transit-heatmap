@@ -13,3 +13,6 @@ CLAUDE.local.md
 .env
 .env.*
 !.env.example
+
+# Secrets (synced from project-templates, T-017)
+secrets/

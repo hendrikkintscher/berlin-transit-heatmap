@@ -7,13 +7,17 @@
     py scripts/brief.py [--no-pull]         # a repo's synced copy (sync_template.py), same file, runs without the kit
 
 Runs in the working directory (`--repo DIR` for another one). Sections, in this order, each only when it has content:
-  Pull          `git pull --rebase --autostash` result (`--no-pull` skips it and prints nothing for it)
+  Left by an earlier session:   uncommitted files (`git status --porcelain`, at most 15, then "… N more") and commits
+                not pushed (against the upstream; no upstream: against every remote; no remote: none), at most 10
+                (T-025: with the handover stamps gone, this is how a dead session's leftovers show)
+  Pull          `git pull --rebase` result (`--no-pull` skips it and prints nothing for it). A dirty tree is never
+                pulled (no --autostash: it would stash another session's files): one line "Pull: skipped, ..."
   Decisions waiting   open `kind: decision` tasks without `decided`: id, title, `shown`
-  In work       `started` set, not passed: id, title, last sentence of the notes
+  In work       `started` set, no `waits`, not passed: id, title, last sentence of the notes
   Waiting       `waits` set: id, on what
   Next          up to 7 open tasks whose deps all passed, by priority (high, normal, low)
   Last commits  the last five
-  Hook failures the lines of <git dir>/claude/hook-failures.log
+  Hook failures the lines of <git dir>/claude/hook-failures.log (written by the brain's hooks; emptied once printed)
 Both list shapes work (`[...]` and `{"features": [...]}`). Needs no ~/.claude. An unreadable part is one line saying so.
 Next leaves out tasks already shown above (decisions, in work, waiting) and `kind: dropped`.
 """
@@ -42,6 +46,8 @@ except ImportError:  # run as a script: kit/ is not on the path yet
             return (True, r.stdout.rstrip("\n")) if r.returncode == 0 else (False, (r.stderr or r.stdout).strip())
 
 TITLE_MAX = 110
+LEFT_FILES = 15
+LEFT_COMMITS = 10
 NEXT_MAX = 7
 COMMITS = 5
 RANK = {"high": 0, 1: 0, "medium": 1, "normal": 1, 2: 1, 3: 1, "low": 2, 4: 2, 5: 2}
@@ -75,8 +81,46 @@ def load_tasks(repo):
     return [t for t in data if isinstance(t, dict)], ""
 
 
+def uncommitted(repo):
+    """Lines of `git status --porcelain` ([] when clean or not a repo); same as end.py's (no import between them)."""
+    ok, out = git("status", "--porcelain", "-uall", cwd=repo)
+    return [ln for ln in out.splitlines() if ln.strip()] if ok else []
+
+
+def unpushed(repo):
+    """Commits not pushed: against the upstream, else against every remote; none when the repo has no remote."""
+    ok, out = git("log", "@{u}..HEAD", "--oneline", cwd=repo)
+    if ok:
+        return [ln for ln in out.splitlines() if ln]
+    ok, remotes = git("remote", cwd=repo)
+    if not ok or not remotes.strip():
+        return []
+    ok, out = git("log", "HEAD", "--not", "--remotes", "--oneline", cwd=repo)
+    return [ln for ln in out.splitlines() if ln] if ok else []
+
+
+def left_section(repo):
+    files, commits = uncommitted(repo), unpushed(repo)
+    if not files and not commits:
+        return []
+    out = ["Left by an earlier session:"]
+    if files:
+        out.append(f"- uncommitted files: {len(files)}")
+        out += [f"  {one_line(ln, 140)}" for ln in files[:LEFT_FILES]]
+        if len(files) > LEFT_FILES:
+            out.append(f"  … {len(files) - LEFT_FILES} more")
+    if commits:
+        out.append(f"- commits not pushed: {len(commits)}")
+        out += [f"  {one_line(ln, 140)}" for ln in commits[:LEFT_COMMITS]]
+        if len(commits) > LEFT_COMMITS:
+            out.append(f"  … {len(commits) - LEFT_COMMITS} more")
+    return out
+
+
 def pull_section(repo):
-    ok, out = git("pull", "--rebase", "--autostash", "-q", cwd=repo)
+    if uncommitted(repo):  # T-025: never --autostash another session's files; leave the tree as it is
+        return ["Pull: skipped, uncommitted files (see above)"]
+    ok, out = git("pull", "--rebase", "-q", cwd=repo)
     if ok:
         return [f"Pull: ok{(' - ' + one_line(out)) if out else ''}"]
     return [f"Pull failed: {one_line(out) or 'no output'}"]
@@ -96,7 +140,7 @@ def task_sections(tasks):
             out.append(f"- {t.get('id')} {one_line(t.get('title'))}" + (f" | shown: {one_line(shown)}" if shown else ""))
             seen_ids.add(t.get("id"))
 
-    work = [t for t in open_ if t.get("started") and t.get("id") not in seen_ids]
+    work = [t for t in open_ if t.get("started") and not t.get("waits") and t.get("id") not in seen_ids]  # T-022: a waiting task is not in work
     if work:
         out.append("In work:")
         for t in work:
@@ -143,12 +187,17 @@ def failures_section(repo):
         lines = [ln.strip() for ln in log.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()]
     except OSError as e:
         return [f"Hook failures: log could not be read: {one_line(e)}"]
+    try:  # printed once: empty the log (only after reading it; a failed clear is not worth a failure)
+        log.write_text("", encoding="utf-8")
+    except OSError:
+        pass
     return ["Hook failures:"] + [f"- {one_line(ln, 200)}" for ln in lines] if lines else []
 
 
 def brief(repo, pull=True):
     out = []
-    parts = [lambda: pull_section(repo)] if pull else []
+    parts = [lambda: left_section(repo)]
+    parts += [lambda: pull_section(repo)] if pull else []
     parts.append(lambda: _tasks(repo))
     parts += [lambda: commits_section(repo), lambda: failures_section(repo)]
     for part in parts:

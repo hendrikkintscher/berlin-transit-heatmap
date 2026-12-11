@@ -14,10 +14,38 @@ fail=0
 trees=$(while read -r _ sha _ _; do
   [ -n "$sha" ] && [ -n "${sha//0/}" ] && git rev-parse "$sha^{tree}" 2>/dev/null
 done <<<"$refs" | sort -u | tr '\n' ' ')
+# T-011: only the changed area. The files the pushed commits change (new to the remote) go to check.sh as
+# PUSH_CHANGED (one per line), so a repo's check.sh may run only the suites of that code. When they are all docs
+# (DOCS_RE; a repo sets its own with a line docs_re = '<regex>' in scripts/check.toml, '' = never skip), only the
+# bookkeeping check (scripts/check.py) runs, no suites.
+DOCS_RE='(\.md$|^feature_list\.json$)'
+if [ -f scripts/check.toml ]; then
+  own=$(sed -n "s/^[[:space:]]*docs_re[[:space:]]*=[[:space:]]*['\"]\(.*\)['\"][[:space:]]*\(#.*\)\{0,1\}$/\1/p" scripts/check.toml | head -n 1)
+  grep -qE "^[[:space:]]*docs_re[[:space:]]*=" scripts/check.toml && DOCS_RE=$own
+fi
+if [ -n "$DOCS_RE" ]; then   # a pattern grep cannot read must never turn every push into "docs only"
+  printf '' | grep -qE "$DOCS_RE" 2>/dev/null; [ $? -gt 1 ] && { echo "pre-push: docs_re '$DOCS_RE' is no grep -E pattern, full check"; DOCS_RE=""; }
+fi
+changed=""
+while read -r _ lsha _ rsha; do
+  [ -n "$lsha" ] && [ -n "${lsha//0/}" ] || continue   # a deleted ref changes nothing
+  if [ -n "${rsha//0/}" ] && git cat-file -e "$rsha^{commit}" 2>/dev/null; then
+    changed+=$(git diff --no-renames --name-only "$rsha" "$lsha")$'\n'
+  else   # new branch, or a remote tip this clone lacks: the commits no remote ref has yet (-m: a merge's files too)
+    changed+=$(git log -m --no-renames --format= --name-only "$lsha" --not --remotes)$'\n'
+  fi
+done <<<"$refs"
+changed=$(printf '%s' "$changed" | sed '/^$/d' | sort -u)   # empty: every pushed commit is on a remote already
+code=$(printf '%s\n' "$changed" | sed '/^$/d' | { if [ -n "$DOCS_RE" ]; then grep -vE "$DOCS_RE"; else cat; fi; } || true)
 if [ -n "${trees// /}" ] && [ -f scripts/check_ok.sh ] && bash scripts/check_ok.sh passed $trees; then
   echo "pre-push: check already passed for ${trees% }"
+elif [ -n "$DOCS_RE" ] && [ -z "$code" ] && [ -f scripts/check.py ]; then
+  echo "pre-push: docs only ($(printf '%s\n' "$changed" | sed '/^$/d' | wc -l | tr -d ' ') file(s)), bookkeeping only"
+  PY=""
+  for p in python3 py python; do "$p" -c "" >/dev/null 2>&1 && { PY=$p; break; }; done
+  [ -n "$PY" ] && "$PY" scripts/check.py || fail=1
 else
-  bash scripts/check.sh || fail=1
+  PUSH_CHANGED=$changed bash scripts/check.sh || fail=1
 fi
 # >>> local: this repo's extra pre-push checks (set fail=1 on a problem; $refs holds the pushed refs)
 # <<< local
