@@ -17,3 +17,7 @@
 [links]
 # check = true
 skip_dirs = ["work", "data"]
+
+[push]
+# T-011/T-023: code here reads .md files below the root (docs/specs, reports, indexes): only top-level docs skip the suites
+docs_re = '^[^/]+\.md$|^feature_list\.json$'

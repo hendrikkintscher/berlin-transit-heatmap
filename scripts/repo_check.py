@@ -11,7 +11,7 @@ Per-repo settings: scripts/check.toml (every key optional, defaults in DEFAULTS 
 Usage: python scripts/repo_check.py [--root DIR] [--json] [--no-roll]     exit 1 on any problem
 PROGRESS.md over its limit is not a problem: the run rolls the oldest entries into `## Earlier (summary)` (one line
 each, the full text stays in git) and says so; commit PROGRESS.md with the next commit. --no-roll only reports.
---roll-only rolls and checks nothing (exit 0): for wrap-up or a session to run before it commits PROGRESS.md.
+--roll-only rolls and checks nothing (exit 0): for a session to run before it commits PROGRESS.md.
 No hook rolls inside a commit any more: a pre-commit that rewrote the file left the index stale after
 `git commit -- PROGRESS.md` (brain S-081, 2026-12-04).
 Stdlib only, Python >= 3.11 (tomllib).
@@ -42,6 +42,9 @@ DEFAULTS = {
     "retired": {"files": ["HANDOVER.md", "docs/HANDOVER.md", "ROADMAP.md"]},
     # skip_dirs adds to LINK_SKIP; outside-repo links (../other-repo) are not checked; code spans/blocks are ignored
     "links": {"check": True, "skip_dirs": []},
+    # read by .githooks/pre-push (T-011): a push whose changed files all match docs_re runs only this bookkeeping
+    # check, no suites; '' = always run scripts/check.sh. One line `docs_re = '<regex>'` (bash ERE), no escapes needed
+    "push": {"docs_re": r"(\.md$|^feature_list\.json$)"},
 }
 
 
@@ -64,6 +67,13 @@ def load_config(root):
         if unknown:
             raise ValueError(f"scripts/check.toml: unknown key(s) in [{sec}]: {sorted(unknown)}")
         cfg[sec].update(vals)
+    docs_re = cfg["push"]["docs_re"]
+    if not isinstance(docs_re, str):
+        raise ValueError("scripts/check.toml: [push] docs_re must be a string ('' = never skip the suites)")
+    try:
+        re.compile(docs_re)
+    except re.error as e:
+        raise ValueError(f"scripts/check.toml: [push] docs_re is no regex: {e}") from e
     return cfg
 
 
@@ -350,7 +360,7 @@ def main(argv=None):
                 n, notes = 0, [f"{pr['file']}: not rolled ({err})"]
             if n:
                 notes.append(f"{pr['file']}: rolled the {n} oldest entries into '{EARLIER}'; commit {pr['file']}")
-    if "--roll-only" in args:  # roll before committing PROGRESS.md (wrap-up); no hook does it (S-081)
+    if "--roll-only" in args:  # roll before committing PROGRESS.md; no hook does it (S-081)
         print("\n".join(notes) or "nothing to roll")
         return 0
     fail = check(root)
